@@ -36,6 +36,17 @@ local LAYOUT = {
   },
   groups = {
     {
+      key = "d",
+      name = "Simulation",
+      items = {
+        { key = "s", cmd = "M1Simulation" },
+        { key = "x", cmd = "M1SimulationStop" },
+        { key = "t", cmd = "M1Tick" },
+        { key = "n", cmd = "M1TickNext" },
+        { key = "p", cmd = "M1TickPrevious" },
+      },
+    },
+    {
       key = "c",
       name = "Create",
       items = {

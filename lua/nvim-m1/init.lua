@@ -189,6 +189,26 @@ local function user_commands()
     lint.lint(0)
   end)
 
+  local simulation = require("nvim-m1.simulation")
+  tool_cmd("M1Simulation", "select a scenario or a recorded log", function(opts)
+    simulation.start(opts.args)
+  end, { nargs = "?", complete = "file" })
+  tool_cmd("M1SimulationStop", "stop inspecting simulation values", simulation.stop)
+  tool_cmd("M1Tick", "inspect a simulation tick", function(opts)
+    simulation.tick(opts.args)
+  end, {
+    nargs = "?",
+    complete = function()
+      return { "first", "last", "next", "previous" }
+    end,
+  })
+  tool_cmd("M1TickNext", "step forward one simulation tick", function()
+    simulation.tick("next")
+  end)
+  tool_cmd("M1TickPrevious", "step back one simulation tick", function()
+    simulation.tick("previous")
+  end)
+
   tool_cmd(
     "M1GenerateConfig",
     "write a default m1-tools.toml to the project root",

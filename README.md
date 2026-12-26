@@ -126,6 +126,10 @@ updates then pick up the released plugin and its bundled tool pins.
 | `:M1SecurityMatrix` | Show the secured components × access-level audit matrix (read-only scratch buffer). |
 | `:M1Install` / `:M1Update` | Download the bundled toolchain at the pinned versions. |
 | `:M1RestartServer` | Restart the `m1-lsp` server (use after `:M1Update` to cycle a stale process). |
+| `:M1Simulation [file]` | Select a scenario or log for the current project. Omit the file to open a prompt. |
+| `:M1Tick [tick]` | Inspect a zero-based tick, `first` or `last`. |
+| `:M1TickNext` / `:M1TickPrevious` | Move one sample forward or back. |
+| `:M1SimulationStop` | Return to ordinary hover and inlay hints. |
 | `:checkhealth nvim-m1` | Verify Neovim version, toolchain binaries, parser and integrations. |
 
 Project commands retain the project selected when the command starts, including
@@ -138,6 +142,29 @@ The project-editing commands drive `Project.m1prj` through the
 [m1-project](https://github.com/nedlane/m1-project) binary (the same tool the
 VS Code extension uses) — the language server stays read-only and reloads
 automatically after an edit.
+
+### Inspect a simulation
+
+Open a saved script, then run `:M1Simulation checks/idle.toml`. Relative
+paths start in Neovim's working directory. Hover over a channel with `K`
+to see its value at the first sample. For inline values, enable Neovim's
+inlay hints with `:lua vim.lsp.inlay_hint.enable(true, { bufnr = 0 })`.
+
+If a regression fails at tick 12, run `:M1Tick 12` and `:M1TickPrevious`
+to inspect the preceding sample. Numeric navigation requires a server
+that advertises `experimental.m1EvalTick`. With an older server use
+`:M1Tick first` and `:M1Tick last`. Those select each channel's first or
+last recorded sample. A channel first written later in the run can have a
+first sample but no value at tick 0. Select a number before stepping
+away from a named sample. To use a newer build, set
+`server_path` in `setup()`. The statusline shows the requested tick.
+Check the server warning if the tick falls outside the run.
+
+The command accepts TOML and JSON scenarios or CSV logs. Set
+`settings = { eval = { inlay_values = false } }` for hover only.
+The selection lasts for this
+server session and applies only to buffers attached to that project.
+Use the same saved scripts and calibration as the test being inspected.
 
 ### Extras
 
