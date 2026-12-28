@@ -110,8 +110,8 @@ function M.compare(bin, target)
     elseif target.calibration or calibration then
       error("Choose a calibration for both versions.", 0)
     end
-    local data = vim.json.decode(ui.command(argv, cwd, true))
-    if not vim.islist(data) then
+    local decoded, data = pcall(vim.json.decode, ui.command(argv, cwd, true))
+    if not decoded or not vim.islist(data) then
       error("Unexpected m1-project diff output.", 0)
     end
     return data

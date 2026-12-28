@@ -77,7 +77,7 @@ describe("project comparisons", function()
           handle:close()
           assert.equals("\176\r\n", bytes)
         end
-        done({ code = status, stdout = "[{}]", stderr = "invalid calibration" })
+        done({ code = status, stdout = "[{}]", stderr = "private calibration data" })
       end
       ui.run(function()
         local ok, value = pcall(compare.compare, "m1-project", target)
@@ -94,7 +94,7 @@ describe("project comparisons", function()
       if status == 1 then
         assert.equals(1, #(changes or {}), problem)
       else
-        assert.equals("invalid calibration", problem)
+        assert.equals("m1-project could not compare the selected files.", problem)
       end
       assert.equals(0, vim.fn.isdirectory(base))
       assert.same({ "current" }, vim.fn.readfile(project))

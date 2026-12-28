@@ -62,19 +62,19 @@ end
 
 --- vim.system returns bytes by default. Preserve raw Git blobs and avoid a shell.
 function M.command(argv, cwd, allow_changes)
-  local result, err = coroutine.yield(function(done)
+  local result = coroutine.yield(function(done)
     vim.system(argv, {
       cwd = cwd,
       env = argv[1] == "git" and { GIT_NO_LAZY_FETCH = "1", GIT_TERMINAL_PROMPT = "0" }
         or nil,
     }, done)
   end)
-  if not result then
-    error(err or "Cannot start " .. argv[1], 0)
-  end
-  if result.code ~= 0 and not (allow_changes and result.code == 1) then
-    local message = vim.trim(result.stderr or "")
-    error(message ~= "" and message or (argv[1] .. " failed"), 0)
+  if not result or (result.code ~= 0 and not (allow_changes and result.code == 1)) then
+    -- Command errors and stderr can contain project names and values.
+    local message = argv[1] == "git"
+        and "Git could not read the selected revision or files."
+      or "m1-project could not compare the selected files."
+    error(message, 0)
   end
   return result.stdout or ""
 end
