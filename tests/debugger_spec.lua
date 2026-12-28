@@ -151,17 +151,15 @@ describe("trace replay", function()
       assert.equals("m1/debugTrace", args[i])
       local params, finish = args[i + 1], args[i + 2]
       table.insert(requests, params)
-      finish(
-        nil,
-        {
-          tick = params.tick or 0,
-          time = 0,
-          ticks = 8,
-          execution = true,
-          watches = {},
-          events = {},
-        }
-      )
+      local trace = {
+        tick = params.tick or 0,
+        time = 0,
+        ticks = 8,
+        execution = true,
+        watches = {},
+        events = {},
+      }
+      finish(nil, trace)
       return true, 1
     end
     vim.lsp.get_clients = function()
@@ -182,16 +180,12 @@ describe("trace replay", function()
     assert.equals(vim.uri_from_fname(root .. "/PROJECT.M1PRJ"), requests[1].project)
     assert.is_true(requests[1].run.skipProjectConfig)
     assert.same({ failure.channel }, requests[1].watches)
-    assert.same(
-      {
-        {
-          line = 2,
-          uri = vim.uri_from_bufnr(script),
-          condition = "Root.Fan.Requested == 1",
-        },
-      },
-      requests[1].breakpoints
-    )
+    local stop = {
+      line = 2,
+      uri = vim.uri_from_bufnr(script),
+      condition = "Root.Fan.Requested == 1",
+    }
+    assert.same({ stop }, requests[1].breakpoints)
     assert.is_false(vim.bo.modifiable)
     vim.ui.input = function(_, done)
       done("faulted.json")
