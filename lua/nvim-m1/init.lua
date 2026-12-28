@@ -44,7 +44,7 @@ M._tool_cmds = {}
 --- setup() (the ftdetect/ and plugin/ shims call it so `ft = "m1scr"` lazy
 --- triggers fire).
 function M.register_filetypes()
-  vim.filetype.add({ extension = { m1scr = "m1scr", m1prj = "m1prj" } })
+  vim.cmd("runtime ftdetect/m1scr.lua")
 end
 
 --- Start tree-sitter on the given buffer and remember it for FileType events.

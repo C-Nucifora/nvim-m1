@@ -55,6 +55,8 @@ describe("nvim-m1.setup", function()
     nvim_m1.setup()
     assert.equals("m1scr", vim.filetype.match({ filename = "Foo.m1scr" }))
     assert.equals("m1prj", vim.filetype.match({ filename = "Project.m1prj" }))
+    assert.equals("m1scr", vim.filetype.match({ filename = "Foo.M1ScR" }))
+    assert.equals("m1prj", vim.filetype.match({ filename = "PROJECT.M1PRJ" }))
   end)
 
   it("registers the m1lsp config via the native API when m1-lsp is on $PATH", function()
