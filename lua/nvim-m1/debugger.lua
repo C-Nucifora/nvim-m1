@@ -74,8 +74,7 @@ local function breakpoints(client, conditions)
   for buf, points in pairs(marks) do
     if api.nvim_buf_is_loaded(buf) then
       local dir = vim.fs.dirname(api.nvim_buf_get_name(buf))
-      local prj =
-        vim.fs.find("Project.m1prj", { path = dir, upward = true, type = "file" })[1]
+      local prj = project.find_project(dir)
       if project.owns(client, prj) then
         for _, point in ipairs(api.nvim_buf_get_extmarks(buf, ns, 0, -1, {})) do
           local text = points[point[1]]
@@ -212,8 +211,11 @@ local function start(client, state, failure)
       if not input then
         return
       end
-      next_state.baseline =
-        { input = vim.uri_from_fname(input), config = state.run.config }
+      next_state.baseline = {
+        input = vim.uri_from_fname(input),
+        config = state.run.config,
+        skipProjectConfig = state.run.skipProjectConfig,
+      }
     elseif key == "D" then
       next_state.baseline = nil
     elseif key == "i" then
@@ -266,10 +268,7 @@ local function start(client, state, failure)
         return
       end
       local filename = vim.uri_to_fname(loc.uri)
-      local owner_file = vim.fs.find(
-        "Project.m1prj",
-        { path = vim.fs.dirname(filename), upward = true, type = "file" }
-      )[1]
+      local owner_file = project.find_project(vim.fs.dirname(filename))
       if
         not project.owns(client, owner_file) or not filename:lower():match("%.m1scr$")
       then
@@ -362,10 +361,11 @@ function M.open(name, from_ci)
     local root = client.root_dir or client.config.root_dir
     local watches = failure and failure.channel and { failure.channel } or {}
     start(client, {
-      project = vim.uri_from_fname(root .. "/Project.m1prj"),
+      project = vim.uri_from_fname(project.project_in(root) or prj),
       run = {
         input = vim.uri_from_fname(input),
         config = failure and failure.config and vim.uri_from_fname(failure.config),
+        skipProjectConfig = failure and not failure.config or nil,
       },
       tick = failure and failure.tick or 0,
       watches = watches,

@@ -20,14 +20,14 @@ describe("trace replay", function()
       version = 1,
       case = "Fan response",
       case_index = 2,
-      project = "Project.m1prj",
+      project = "PROJECT.M1PRJ",
       scenario = "faulted.json",
       tick = 3,
       channel = "Root.Fan.Requested",
       actual = true,
       expected = false,
     }
-    for _, name in ipairs({ "Project.m1prj", "faulted.json", "Fan Update.m1scr" }) do
+    for _, name in ipairs({ "PROJECT.M1PRJ", "faulted.json", "Fan Update.m1scr" }) do
       vim.fn.writefile({ "sample" }, root .. "/" .. name)
     end
     write()
@@ -38,15 +38,24 @@ describe("trace replay", function()
       clients = vim.lsp.get_clients,
       by_id = vim.lsp.get_client_by_id,
       notify = vim.notify,
+      input = vim.ui.input,
     }
   end)
   after_each(function()
     vim.lsp.get_clients, vim.lsp.get_client_by_id, vim.notify =
       original.clients, original.by_id, original.notify
     vim.cmd.cd(original.cwd)
+    vim.ui.input = original.input
     api.nvim_set_current_win(original.win)
     api.nvim_set_current_buf(original.buffer)
     vim.fn.delete(dir, "rf")
+  end)
+  it("keeps malformed artifact contents out of notifications", function()
+    vim.fn.writefile({ "private channel data" }, receipt)
+    local ok, message = pcall(trace.failure, receipt, root)
+    assert.is_false(ok)
+    assert.matches("valid JSON", message)
+    assert.is_nil(message:find("private channel data", 1, true))
   end)
   it(
     "resolves relative files against the selected checkout and rejects escapes",
@@ -170,6 +179,8 @@ describe("trace replay", function()
     end))
     assert.same({}, errors)
     assert.equals(3, requests[1].tick)
+    assert.equals(vim.uri_from_fname(root .. "/PROJECT.M1PRJ"), requests[1].project)
+    assert.is_true(requests[1].run.skipProjectConfig)
     assert.same({ failure.channel }, requests[1].watches)
     assert.same(
       {
@@ -182,11 +193,19 @@ describe("trace replay", function()
       requests[1].breakpoints
     )
     assert.is_false(vim.bo.modifiable)
-    vim.fn.maparg("q", "n", false, true).callback()
+    vim.ui.input = function(_, done)
+      done("faulted.json")
+    end
+    vim.fn.maparg("d", "n", false, true).callback()
     assert.is_true(vim.wait(2000, function()
       return #requests == 2
     end))
-    assert.is_true(requests[2].close)
+    assert.is_true(requests[2].baseline.skipProjectConfig)
+    vim.fn.maparg("q", "n", false, true).callback()
+    assert.is_true(vim.wait(2000, function()
+      return #requests == 3
+    end))
+    assert.is_true(requests[3].close)
     api.nvim_buf_delete(script, { force = true })
   end)
 end)

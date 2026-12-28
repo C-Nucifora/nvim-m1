@@ -7,8 +7,13 @@ local function integer(n)
 end
 
 function M.failure(filename, workspace)
-  local text = table.concat(vim.fn.readfile(filename, "b"), "\n")
-  local data = vim.json.decode(text, { luanil = { object = true } })
+  local ok, data = pcall(function()
+    local text = table.concat(vim.fn.readfile(filename, "b"), "\n")
+    return vim.json.decode(text, { luanil = { object = true } })
+  end)
+  if not ok then
+    error("Choose a readable m1-failure.json with valid JSON.", 0)
+  end
   if
     type(data) ~= "table"
     or data.version ~= 1

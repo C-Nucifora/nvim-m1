@@ -208,6 +208,8 @@ as `{"series":[[0,20],[0.1,100]]}`. They leave files untouched.
 For CI failures, open a script in the affected project and set Neovim's
 working directory to the checkout root. Run `:M1OpenFailure m1-failure.json`
 with the recorded scenario and calibration at their original relative paths.
+If CI omitted a calibration, replay and comparisons also omit it, even when
+the project contains `parameters.m1cfg`.
 Keep artifacts and LSP logs private.
 
 Set `server_path` to an m1-lsp build with `m1TraceDebugger`. For source
