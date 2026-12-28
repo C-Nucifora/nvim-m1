@@ -122,6 +122,7 @@ updates then pick up the released plugin and its bundled tool pins.
 | `:M1SetSecurity` / `:M1SetType` / `:M1SetUnit` / `:M1SetCallRate` / `:M1SetQuantity` / `:M1SetFormat` / `:M1SetDps` / `:M1SetDisplayRange` / `:M1SetValidation` | Set a component's properties (pickers driven by the project model). |
 | `:M1AddTag` / `:M1RemoveTag` | Add or remove a System/Type tag. |
 | `:M1RenameComponent` / `:M1DeleteComponent` | Rename (updating trigger references) or delete a component. |
+| `:M1CompareProject` | Review project and calibration changes against saved files or Git. |
 | `:M1ValidateProject` | Validate `Project.m1prj` structure into the quickfix list. |
 | `:M1SecurityMatrix` | Show the secured components × access-level audit matrix (read-only scratch buffer). |
 | `:M1Install` / `:M1Update` | Download the bundled toolchain at the pinned versions. |
@@ -142,6 +143,19 @@ The project-editing commands drive `Project.m1prj` through the
 [m1-project](https://github.com/nedlane/m1-project) binary (the same tool the
 VS Code extension uses) — the language server stays read-only and reloads
 automatically after an edit.
+
+### Compare projects and calibrations
+
+Run `:M1CompareProject` in a saved project script. Pick previous files or
+a local Git revision such as `HEAD`. For calibration-only reviews, pick two
+`.m1cfg` files for the same project. Git comparisons read the same paths at
+the chosen commit without changing the working tree or index.
+
+Search the read-only split with `/` and close it with `q`. It groups permissions,
+schedules, calibration values and table cells. Coordinates are zero-based X, Y,
+Z. The symbol `∅` marks a missing field and `""` an empty value. The comparison
+covers fields supported by `m1-project diff` and excludes script bodies.
+Set `project_path` to a compatible binary if the installed tool lacks this command.
 
 ### Inspect a simulation
 

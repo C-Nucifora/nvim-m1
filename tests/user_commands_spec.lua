@@ -21,6 +21,7 @@ describe("nvim-m1 proj_cmd routing", function()
       "M1CreateGroup",
       "M1DeleteComponent",
       "M1RenameComponent",
+      "M1CompareProject",
       "M1ValidateProject",
     }) do
       assert.is_string(

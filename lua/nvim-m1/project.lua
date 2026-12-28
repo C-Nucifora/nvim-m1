@@ -1053,4 +1053,8 @@ function M.security_matrix(cfg)
   vim.api.nvim_set_current_buf(buf)
 end
 
+function M.compare(cfg)
+  require("nvim-m1.compare").open(cfg)
+end
+
 return M

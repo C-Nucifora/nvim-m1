@@ -30,6 +30,7 @@ local LAYOUT = {
     { key = "u", cmd = "M1Update" },
     { key = "e", cmd = "M1RestartServer" },
     { key = "v", cmd = "M1ValidateProject" },
+    { key = "d", cmd = "M1CompareProject" },
     { key = "S", cmd = "M1SecurityMatrix" },
     { key = "R", cmd = "M1RenameComponent" },
     { key = "D", cmd = "M1DeleteComponent" },

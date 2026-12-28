@@ -251,6 +251,7 @@ local function user_commands()
     "rename_component",
     "rename a component + its trigger references"
   )
+  proj_cmd("M1CompareProject", "compare", "compare saved projects or calibrations")
   proj_cmd(
     "M1ValidateProject",
     "validate",
