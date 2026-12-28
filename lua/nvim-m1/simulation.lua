@@ -10,8 +10,10 @@ end
 local function attached()
   local name = require("nvim-m1.lsp").client_name
   local clients = vim.lsp.get_clients({ name = name, bufnr = 0 })
-  if #clients ~= 1 then
-    warn("open an M1 buffer with one attached m1-lsp server")
+  local project = require("nvim-m1.project")
+  local prj = project.project_file()
+  if #clients ~= 1 or not project.owns(clients[1], prj) then
+    warn("open an M1 buffer with one m1-lsp server for its project")
     return
   end
   return clients[1]
