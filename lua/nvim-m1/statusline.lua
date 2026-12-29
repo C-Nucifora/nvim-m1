@@ -27,6 +27,13 @@ function M.component()
     local v = vim.tbl_get(c, "server_info", "version")
     version_cache[c.id] = v and ("m1 v" .. v) or "m1 ✓"
   end
+  local eval = (c.settings or {}).eval
+  if type(eval) == "table" and eval.enabled then
+    local tick = eval.tick or "last"
+    if type(tick) == "number" or tick == "first" or tick == "last" then
+      return version_cache[c.id] .. " · tick " .. tick
+    end
+  end
   return version_cache[c.id]
 end
 

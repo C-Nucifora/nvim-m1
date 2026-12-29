@@ -14,6 +14,36 @@ function M.resolve_cmd(cfg)
   return require("nvim-m1.install").resolve("m1-project", cfg.project_path)
 end
 
+--- Keep the actual spelling for Git and LSP paths. Prefer the canonical
+--- marker when a case-sensitive directory contains more than one variant.
+function M.project_in(dir)
+  local best
+  for name, kind in vim.fs.dir(dir) do
+    if kind == "file" and name:lower() == "project.m1prj" then
+      if name == "Project.m1prj" then
+        return vim.fs.joinpath(dir, name)
+      end
+      if not best or name < best then
+        best = name
+      end
+    end
+  end
+  return best and vim.fs.joinpath(dir, best)
+end
+
+function M.find_project(start)
+  local file = M.project_in(start)
+  if file then
+    return file
+  end
+  for dir in vim.fs.parents(start) do
+    file = M.project_in(dir)
+    if file then
+      return file
+    end
+  end
+end
+
 --- The nearest `Project.m1prj` above the current buffer (or cwd), or nil.
 --- Exposed on `M` so other modules (e.g. init.lua's config scaffolder) share the
 --- one project-root discovery rule instead of re-implementing it inline.
@@ -24,7 +54,7 @@ function M.project_file(cfg)
   end
   local cur = vim.api.nvim_buf_get_name(0)
   local start = (cur ~= "" and vim.fs.dirname(cur)) or vim.fn.getcwd()
-  return vim.fs.find({ "Project.m1prj" }, { path = start, upward = true })[1]
+  return M.find_project(start)
 end
 
 --- Capture a project for prompts and external pickers without changing config.
@@ -39,6 +69,19 @@ function M.bind_project(cfg, prj)
   local bound = vim.tbl_extend("force", {}, cfg)
   bound._project_file = prj or M.project_file(cfg) or false
   return bound
+end
+
+--- Compare canonical project filenames. A project-less client must never
+--- discover a project through a notification for another workspace.
+function M.owns(client, prj)
+  local root = client.root_dir or (client.config or {}).root_dir
+  if type(root) ~= "string" or root == "" or not prj then
+    return false
+  end
+  local uv = vim.uv or vim.loop
+  local file = M.project_in(root) or vim.fs.normalize(root .. "/Project.m1prj")
+  return (uv.fs_realpath(file) or file)
+    == (uv.fs_realpath(prj) or vim.fs.normalize(prj))
 end
 
 --- Tell the running m1-lsp client(s) the project file changed so they reload it,
