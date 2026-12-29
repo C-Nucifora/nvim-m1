@@ -3,6 +3,7 @@ local ui = require("nvim-m1.interactive")
 local project = require("nvim-m1.project")
 local trace = require("nvim-m1.trace")
 local api = vim.api
+local uv = vim.uv or vim.loop
 local M = {}
 local method = "m1/debugTrace"
 local ns = api.nvim_create_namespace("nvim-m1.debugger")
@@ -124,9 +125,42 @@ local function selected_path(name, cwd, title)
   return ui.file(title, cwd)
 end
 
+local function source_file(client, uri)
+  if not uri:match("^file:") then
+    return
+  end
+  local path = vim.uri_to_fname(uri)
+  if
+    path:lower():match("%.m1scr$")
+    and project.owns(client, project.find_project(vim.fs.dirname(path)))
+  then
+    return path
+  end
+end
+
+local function revision(path)
+  local stat = path and uv.fs_stat(path)
+  if stat and stat.type == "file" then
+    return { stat.dev, stat.ino, stat.size, stat.mtime, stat.ctime }
+  end
+end
+
+-- Several calculations can refer to the same saved script. Record it once
+-- per view, including a failed lookup so a later file can't inherit its range.
+local function source_revisions(client, events)
+  local revisions = {}
+  for _, event in ipairs(events) do
+    local loc = event.location
+    if type(loc) == "table" and revisions[loc.uri] == nil then
+      revisions[loc.uri] = revision(source_file(client, loc.uri)) or false
+    end
+  end
+  return revisions
+end
+
 local function start(client, state, failure)
   local source_win = api.nvim_get_current_win()
-  local view, targets, buf
+  local view, targets, revisions, buf
   local function load(candidate, advance)
     local result = request(client, {
       project = candidate.project,
@@ -143,6 +177,7 @@ local function start(client, state, failure)
     end
     candidate.tick = result.tick
     local lines, positions = trace.render(candidate, result, failure)
+    revisions = source_revisions(client, result.events)
     state, view, targets = candidate, result, positions
     if not buf then
       local old = sessions[client.id]
@@ -267,16 +302,17 @@ local function start(client, state, failure)
       if type(loc) ~= "table" then
         return
       end
-      local filename = vim.uri_to_fname(loc.uri)
-      local owner_file = project.find_project(vim.fs.dirname(filename))
-      if
-        not project.owns(client, owner_file) or not filename:lower():match("%.m1scr$")
-      then
+      local filename = source_file(client, loc.uri)
+      if not filename then
         return
       end
       local source = vim.fn.bufnr(filename)
       if source >= 0 and vim.bo[source].modified then
         error("Save the script and reload the trace first.", 0)
+      end
+      local saved = revisions[loc.uri]
+      if not saved or not vim.deep_equal(saved, revision(filename)) then
+        error("The saved script changed or is missing. Press R to reload the trace.", 0)
       end
       if api.nvim_win_is_valid(source_win) then
         api.nvim_set_current_win(source_win)

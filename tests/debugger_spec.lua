@@ -127,20 +127,12 @@ describe("trace replay", function()
     error("missing difference target")
   end)
 
-  it("plays a failure on the owning server with a movable source stop", function()
-    vim.cmd.cd(root)
-    local script = api.nvim_create_buf(true, false)
-    api.nvim_buf_set_name(script, root .. "/Fan Update.m1scr")
-    api.nvim_buf_set_lines(script, 0, -1, false, { "Fan = 0;", "Fan = 1;" })
-    api.nvim_set_current_buf(script)
-    api.nvim_win_set_cursor(0, { 2, 0 })
-    debugger.breakpoint("Root.Fan.Requested == 1")
-    api.nvim_buf_set_lines(script, 0, 0, false, { "// inserted" })
-    vim.bo[script].modified = false
+  local function open_trace(script, events)
     local requests, errors = {}, {}
     local client = {
       id = 42,
       root_dir = root,
+      offset_encoding = "utf-16",
       server_capabilities = {
         experimental = { m1TraceDebugger = true },
       },
@@ -157,7 +149,7 @@ describe("trace replay", function()
         ticks = 8,
         execution = true,
         watches = {},
-        events = {},
+        events = events or {},
       }
       finish(nil, trace)
       return true, 1
@@ -176,6 +168,20 @@ describe("trace replay", function()
       return #errors > 0 or api.nvim_get_current_buf() ~= script
     end))
     assert.same({}, errors)
+    return requests, errors
+  end
+
+  it("plays a failure on the owning server with a movable source stop", function()
+    vim.cmd.cd(root)
+    local script = api.nvim_create_buf(true, false)
+    api.nvim_buf_set_name(script, root .. "/Fan Update.m1scr")
+    api.nvim_buf_set_lines(script, 0, -1, false, { "Fan = 0;", "Fan = 1;" })
+    api.nvim_set_current_buf(script)
+    api.nvim_win_set_cursor(0, { 2, 0 })
+    debugger.breakpoint("Root.Fan.Requested == 1")
+    api.nvim_buf_set_lines(script, 0, 0, false, { "// inserted" })
+    vim.bo[script].modified = false
+    local requests = open_trace(script)
     assert.equals(3, requests[1].tick)
     assert.equals(vim.uri_from_fname(root .. "/PROJECT.M1PRJ"), requests[1].project)
     assert.is_true(requests[1].run.skipProjectConfig)
@@ -201,5 +207,79 @@ describe("trace replay", function()
     end))
     assert.is_true(requests[3].close)
     api.nvim_buf_delete(script, { force = true })
+  end)
+
+  local function calculation(line)
+    return {
+      id = 0,
+      tick = 3,
+      phase = "update",
+      kind = "write",
+      name = failure.channel,
+      value = false,
+      script = "Fan Update.m1scr",
+      inputs = {},
+      location = {
+        uri = vim.uri_from_fname(root .. "/Fan Update.m1scr"),
+        range = {
+          start = { line = line, character = 0 },
+          ["end"] = { line = line, character = 6 },
+        },
+      },
+    }
+  end
+
+  local function follow()
+    api.nvim_win_set_cursor(0, { api.nvim_buf_line_count(0), 0 })
+    vim.fn.maparg("s", "n", false, true).callback()
+  end
+
+  it("rejects an edited and saved source until the trace reloads", function()
+    vim.cmd.cd(root)
+    local script = vim.fn.bufadd(root .. "/Fan Update.m1scr")
+    vim.fn.bufload(script)
+    api.nvim_set_current_buf(script)
+    local events = { calculation(0) }
+    local requests, errors = open_trace(script, events)
+    local replay = api.nvim_get_current_buf()
+    api.nvim_buf_set_lines(script, 0, 0, false, { "// inserted" })
+    follow()
+    assert.equals(replay, api.nvim_get_current_buf())
+    assert.matches("Save", errors[1])
+    api.nvim_buf_call(script, function()
+      vim.cmd("silent write")
+    end)
+    assert.is_false(vim.bo[script].modified)
+    follow()
+    assert.equals(replay, api.nvim_get_current_buf())
+    assert.matches("reload", errors[2])
+    events[1] = calculation(1)
+    vim.fn.maparg("R", "n", false, true).callback()
+    assert.is_true(vim.wait(2000, function()
+      return #requests == 3 and vim.fn.getline("$"):find("m1scr:2") ~= nil
+    end))
+    follow()
+    assert.equals(script, api.nvim_get_current_buf())
+    assert.equals(2, api.nvim_win_get_cursor(0)[1])
+    assert.equals(2, #errors)
+    api.nvim_buf_delete(replay, { force = true })
+    api.nvim_buf_delete(script, { force = true })
+  end)
+
+  it("refuses externally replaced or missing scripts without open buffers", function()
+    vim.cmd.cd(root)
+    local _, errors = open_trace(api.nvim_get_current_buf(), { calculation(0) })
+    local replay = api.nvim_get_current_buf()
+    local file = root .. "/Fan Update.m1scr"
+    assert(uv.fs_rename(file, file .. ".old"))
+    vim.fn.writefile({ "edited" }, file)
+    follow()
+    assert.equals(replay, api.nvim_get_current_buf())
+    assert.matches("reload", errors[1])
+    vim.fn.delete(file)
+    follow()
+    assert.equals(replay, api.nvim_get_current_buf())
+    assert.matches("reload", errors[2])
+    api.nvim_buf_delete(replay, { force = true })
   end)
 end)
