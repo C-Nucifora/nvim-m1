@@ -7,14 +7,51 @@ local function warn(message)
   vim.notify("nvim-m1: " .. message, vim.log.levels.WARN)
 end
 
-local function attached()
+local function attached(bufnr, expected_id)
+  if not vim.api.nvim_buf_is_loaded(bufnr) then
+    warn("the original buffer is no longer open")
+    return
+  end
   local name = require("nvim-m1.lsp").client_name
-  local clients = vim.lsp.get_clients({ name = name, bufnr = 0 })
-  if #clients ~= 1 then
-    warn("open an M1 buffer with one attached m1-lsp server")
+  local clients = vim.lsp.get_clients({ name = name, bufnr = bufnr })
+  local project = require("nvim-m1.project")
+  local filename = vim.api.nvim_buf_get_name(bufnr)
+  local prj = filename ~= "" and project.find_project(vim.fs.dirname(filename))
+  if
+    #clients ~= 1
+    or (expected_id and clients[1].id ~= expected_id)
+    or not project.owns(clients[1], prj)
+  then
+    warn("open an M1 buffer with one m1-lsp server for its project")
     return
   end
   return clients[1]
+end
+
+-- A prompt can outlive the attachment or a change to the project tree.
+-- Resolve the original buffer again, even if another buffer now has focus.
+local function with_input(value, options, apply)
+  if not value then
+    return
+  end
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = attached(bufnr)
+  if not client then
+    return
+  end
+  if value ~= "" then
+    return apply(client, value)
+  end
+  local id = client.id
+  vim.ui.input(options, function(choice)
+    if not choice or choice == "" then
+      return
+    end
+    local current = attached(bufnr, id)
+    if current then
+      apply(current, choice)
+    end
+  end)
 end
 
 local function numbered(client)
@@ -49,15 +86,8 @@ end
 
 --- Paths use the editor's working directory, including during an async prompt.
 function M.start(path)
-  local client = attached()
-  if not client then
-    return
-  end
   local cwd = vim.fn.getcwd()
-  local function select_file(name)
-    if not name or name == "" then
-      return
-    end
+  local function select_file(client, name)
     name = vim.fs.normalize(name:gsub("\\ ", " "), { expand_env = false })
     if not name:match("^/") and not name:match("^%a:[/\\]") then
       name = vim.fs.normalize(cwd .. "/" .. name, { expand_env = false })
@@ -83,15 +113,15 @@ function M.start(path)
     end
     send(client, selection)
   end
-  if path == "" then
-    vim.ui.input({ prompt = "M1 scenario or log: ", completion = "file" }, select_file)
-  else
-    select_file(path)
-  end
+  with_input(
+    path,
+    { prompt = "M1 scenario or log: ", completion = "file" },
+    select_file
+  )
 end
 
 function M.stop()
-  local client = attached()
+  local client = attached(vim.api.nvim_get_current_buf())
   if client then
     local previous = (client.settings or {}).eval
     local off = { enabled = false }
@@ -103,14 +133,7 @@ function M.stop()
 end
 
 function M.tick(argument)
-  local client = attached()
-  if not client then
-    return
-  end
-  local function select_tick(value)
-    if not value or value == "" then
-      return
-    end
+  local function select_tick(client, value)
     local selection = vim.deepcopy((client.settings or {}).eval)
     if type(selection) ~= "table" or not selection.enabled then
       warn("start a simulation with :M1Simulation first")
@@ -143,11 +166,11 @@ function M.tick(argument)
     end
     send(client, selection)
   end
-  if argument == "" then
-    vim.ui.input({ prompt = "M1 tick (zero-based, first or last): " }, select_tick)
-  else
-    select_tick(argument)
-  end
+  with_input(
+    argument,
+    { prompt = "M1 tick (zero-based, first or last): " },
+    select_tick
+  )
 end
 
 return M
