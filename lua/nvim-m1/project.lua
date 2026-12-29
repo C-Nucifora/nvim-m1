@@ -84,7 +84,7 @@ function M.owns(client, prj)
     == (uv.fs_realpath(prj) or vim.fs.normalize(prj))
 end
 
---- Tell the running m1-lsp client(s) the project file changed so they reload it,
+--- Tell the owning m1-lsp client(s) the project file changed so they reload it,
 --- without a full restart. (The server reloads `.m1prj` on a watched-file change.)
 --- Public so telescope-m1.nvim's call_rates picker can reuse it instead of
 --- duplicating the notification shape (telescope-m1.nvim#19).
@@ -93,12 +93,14 @@ function M.notify_reload(prj)
   local name = require("nvim-m1.lsp").client_name
   local uri = vim.uri_from_fname(prj)
   for _, client in ipairs(vim.lsp.get_clients({ name = name })) do
-    local params = { changes = { { uri = uri, type = 2 } } }
-    if vim.fn.has("nvim-0.11") == 1 then
-      client:notify("workspace/didChangeWatchedFiles", params)
-    else
-      -- Neovim 0.10 binds notify to the client already.
-      client.notify("workspace/didChangeWatchedFiles", params)
+    if M.owns(client, prj) then
+      local params = { changes = { { uri = uri, type = 2 } } }
+      if vim.fn.has("nvim-0.11") == 1 then
+        client:notify("workspace/didChangeWatchedFiles", params)
+      else
+        -- Neovim 0.10 binds notify to the client already.
+        client.notify("workspace/didChangeWatchedFiles", params)
+      end
     end
   end
 end
@@ -1079,6 +1081,10 @@ function M.security_matrix(cfg)
   vim.bo[buf].modifiable = false
   vim.bo[buf].modified = false
   vim.api.nvim_set_current_buf(buf)
+end
+
+function M.compare(cfg)
+  require("nvim-m1.compare").open(cfg)
 end
 
 return M

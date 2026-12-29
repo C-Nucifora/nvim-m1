@@ -31,7 +31,7 @@ describe("nvim-m1.project", function()
 
   it("notify_reload uses the supported client calling convention", function()
     local got_method, got_params
-    local fake = { name = require("nvim-m1.lsp").client_name }
+    local fake = { name = require("nvim-m1.lsp").client_name, root_dir = "/tmp/Some" }
     local function capture(method, params)
       got_method, got_params = method, params
     end
@@ -45,7 +45,20 @@ describe("nvim-m1.project", function()
     end
     local orig = vim.lsp.get_clients
     vim.lsp.get_clients = function()
-      return { fake }
+      return {
+        fake,
+        {
+          root_dir = "/tmp/Some/Nested",
+          notify = function()
+            error("wrong project")
+          end,
+        },
+        {
+          notify = function()
+            error("unrelated project-less server")
+          end,
+        },
+      }
     end
     local okp = pcall(function()
       project.notify_reload("/tmp/Some/Project.m1prj")

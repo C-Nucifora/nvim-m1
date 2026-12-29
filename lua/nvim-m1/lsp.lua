@@ -79,12 +79,24 @@ function M.setup(cfg)
   -- diagnostics publish. A workspace `m1-tools.toml`, which the server discovers
   -- itself, overrides these (matching the m1-vscode precedence).
   local init_options = cfg.settings and { settings = cfg.settings } or nil
+  local defaults = require("nvim-m1.config").defaults
+  local default_roots = vim.deep_equal(cfg.root_markers, defaults.root_markers)
+  local function project_root(filename)
+    if default_roots and filename ~= "" then
+      local file = require("nvim-m1.project").find_project(vim.fs.dirname(filename))
+      return file and vim.fs.dirname(file)
+    end
+  end
 
   if has_native_api() then
     vim.lsp.config(M.client_name, {
       cmd = { bin },
       filetypes = cfg.lsp_filetypes,
       root_markers = cfg.root_markers,
+      root_dir = default_roots and function(bufnr, on_dir)
+        local root = project_root(vim.api.nvim_buf_get_name(bufnr))
+        on_dir(root or vim.fs.root(bufnr, cfg.root_markers))
+      end or nil,
       capabilities = capabilities(cfg),
       on_init = M.on_init,
       on_attach = cfg.on_attach,
@@ -103,11 +115,14 @@ function M.setup(cfg)
   end
 
   if not configs.m1lsp then
+    local fallback = lspconfig.util.root_pattern(unpack(cfg.root_markers))
     configs.m1lsp = {
       default_config = {
         cmd = { bin },
         filetypes = cfg.lsp_filetypes,
-        root_dir = lspconfig.util.root_pattern(unpack(cfg.root_markers)),
+        root_dir = function(filename)
+          return project_root(filename) or fallback(filename)
+        end,
         single_file_support = true,
       },
     }

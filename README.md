@@ -122,10 +122,14 @@ updates then pick up the released plugin and its bundled tool pins.
 | `:M1SetSecurity` / `:M1SetType` / `:M1SetUnit` / `:M1SetCallRate` / `:M1SetQuantity` / `:M1SetFormat` / `:M1SetDps` / `:M1SetDisplayRange` / `:M1SetValidation` | Set a component's properties (pickers driven by the project model). |
 | `:M1AddTag` / `:M1RemoveTag` | Add or remove a System/Type tag. |
 | `:M1RenameComponent` / `:M1DeleteComponent` | Rename (updating trigger references) or delete a component. |
+| `:M1CompareProject` | Review project and calibration changes against saved files or Git. |
 | `:M1ValidateProject` | Validate `Project.m1prj` structure into the quickfix list. |
 | `:M1SecurityMatrix` | Show the secured components × access-level audit matrix (read-only scratch buffer). |
 | `:M1Install` / `:M1Update` | Download the bundled toolchain at the pinned versions. |
 | `:M1RestartServer` | Restart the `m1-lsp` server (use after `:M1Update` to cycle a stale process). |
+| `:M1DebugSimulation [file]` | Replay a saved scenario or log in a read-only split. |
+| `:M1OpenFailure [file]` | Jump to the recorded tick in an M1 CI failure artifact. |
+| `:M1Breakpoint [condition]` | Toggle a simulation breakpoint on this script line. |
 | `:M1Simulation [file]` | Select a scenario or log for the current project. Omit the file to open a prompt. |
 | `:M1Tick [tick]` | Inspect a zero-based tick, `first` or `last`. |
 | `:M1TickNext` / `:M1TickPrevious` | Move one sample forward or back. |
@@ -142,6 +146,19 @@ The project-editing commands drive `Project.m1prj` through the
 [m1-project](https://github.com/nedlane/m1-project) binary (the same tool the
 VS Code extension uses) — the language server stays read-only and reloads
 automatically after an edit.
+
+### Compare projects and calibrations
+
+Run `:M1CompareProject` in a saved project script. Pick previous files or
+a local Git revision such as `HEAD`. For calibration-only reviews, pick two
+`.m1cfg` files for the same project. Git comparisons read the same paths at
+the chosen commit without changing the working tree or index.
+
+Search the read-only split with `/` and close it with `q`. It groups permissions,
+schedules, calibration values and table cells. Coordinates are zero-based X, Y,
+Z. The symbol `∅` marks a missing field and `""` an empty value. The comparison
+covers fields supported by `m1-project diff` and excludes script bodies.
+Set `project_path` to a compatible binary if the installed tool lacks this command.
 
 ### Inspect a simulation
 
@@ -165,6 +182,42 @@ The command accepts TOML and JSON scenarios or CSV logs. Set
 The selection lasts for this
 server session and applies only to buffers attached to that project.
 Use the same saved scripts and calibration as the test being inspected.
+
+### Debug a recorded simulation
+
+Save the project scripts and run `:M1DebugSimulation scenario.toml`. JSON
+scenarios and CSV logs work too. Playback runs locally and never connects
+to an ECU. The debugger has its own cursor, independent of hover settings.
+
+| Key | Action |
+| --- | --- |
+| `n`, `p`, `t` | Step forward, back or enter a zero-based tick. |
+| `w` | Add or remove a watch. The plot preserves missing samples as `·`. |
+| `b`, `B` | Add a channel condition or clear channel conditions. |
+| `c`, `C` | Continue to the next or previous matching breakpoint. |
+| Enter, `s`, `a` | Inspect a calculation's inputs, open its source, or show all calculations. |
+| `d`, `D` | Compare another run with identical tick times, or end comparison. Press Enter on a difference to jump to it. |
+| `i`, `r` | Inject a temporary input and compare against the original run, or restore inputs. |
+| `F`, `R`, `q` | Return to the CI failure, reload saved inputs, or close the debugger. |
+
+Use `:M1Breakpoint` in a script to toggle a source stop. You can add a
+condition such as `:M1Breakpoint Root.Fan.Temperature >= 95`. Temporary
+inputs accept JSON numbers, booleans and, for scenarios, time series such
+as `{"series":[[0,20],[0.1,100]]}`. They leave files untouched.
+
+For CI failures, open a script in the affected project and set Neovim's
+working directory to the checkout root. Run `:M1OpenFailure m1-failure.json`
+with the recorded scenario and calibration at their original relative paths.
+If CI omitted a calibration, replay and comparisons also omit it, even when
+the project contains `parameters.m1cfg`.
+Keep artifacts and LSP logs private.
+
+Set `server_path` to an m1-lsp build with `m1TraceDebugger`. For source
+breakpoints, calculations, calibration files and input overrides, place an
+`m1-eval` build supporting `--debug-trace` beside the server or on `PATH`,
+or set `M1_EVAL_PATH` before launching Neovim. Restart the server after
+changing binaries. Channel playback, conditions and comparisons still work
+with the embedded evaluator.
 
 ### Extras
 
